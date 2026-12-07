@@ -48,6 +48,9 @@
 body {
   font-family: var(--fuente-texto);
   margin: 0;
+  /* La portada se sale del contenedor con 100vw, que incluye la barra de
+     desplazamiento: sin esto aparecería una barra horizontal */
+  overflow-x: clip;
   color: var(--color-text);
   background: var(--color-bg);
   line-height: 1.6;
@@ -73,8 +76,139 @@ header {
 
 header h1 {
   font-size: 1.15rem;
-  margin: 0 0 0.6rem;
+  margin: 0;
   color: white;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* El logo y el nombre llevan al inicio */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.marca-logo {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.55rem;
+  /* El fondo del icono es casi el mismo color del encabezado, así que sin
+     este borde el logo se perdería */
+  outline: 1px solid rgba(255, 255, 255, 0.2);
+  outline-offset: -1px;
+}
+
+.marca:hover .marca-nombre {
+  color: var(--mar-turquesa);
+}
+
+/* ---------- Menú de hamburguesa (móvil) ---------- */
+.header-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.boton-menu {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1.35rem;
+  line-height: 1;
+  color: white;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.boton-menu:hover {
+  border-color: var(--mar-turquesa);
+}
+
+/* El menú vive escondido hasta que se pulsa la hamburguesa. No se usa
+   display: none porque eso no se puede animar: se baja la altura a cero. */
+.menu {
+  /* Flota debajo del encabezado en lugar de empujar la página: si estuviera
+     en el flujo normal, abrirlo recorrería todo el contenido hacia abajo */
+  position: absolute;
+  top: 100%;
+  left: 1.25rem;
+  right: 1.25rem;
+  z-index: 20;
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  visibility: hidden;
+  padding: 0 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.9rem;
+  background: var(--mar-profundo);
+  transition: max-height 0.3s ease, opacity 0.22s ease, padding 0.3s ease,
+    visibility 0.3s;
+}
+
+.menu.abierto {
+  max-height: min(40rem, calc(100vh - 6rem));
+  overflow-y: auto;
+  opacity: 1;
+  visibility: visible;
+  padding: 0.5rem;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 16px 32px rgba(4, 22, 28, 0.45);
+}
+
+/* El velo que difumina lo que hay debajo del menú. Va por debajo del
+   encabezado (z-index 10) y por encima del contenido. */
+.menu-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  opacity: 0;
+  visibility: hidden;
+  background: rgba(4, 22, 28, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: opacity 0.25s ease, visibility 0.25s;
+}
+
+body.menu-abierto .menu-fondo {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Con el menú abierto no se hace scroll detrás */
+body.menu-abierto {
+  overflow: hidden;
+}
+
+.menu.abierto nav a,
+.menu.abierto nav button {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.6rem;
+  border-bottom: none;
+  text-align: left;
+}
+
+/* La pantalla en la que estamos */
+nav a.activo {
+  color: white;
+  font-weight: 700;
+}
+
+.menu.abierto nav a.activo {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 nav {
@@ -102,7 +236,7 @@ nav a:hover {
 /* Contenedor raíz */
 main#app {
   padding: 1.5rem 1.25rem 3rem;
-  max-width: 58rem;
+  max-width: 78rem;
   margin: 0 auto;
   /* Reserva el alto de una pantalla completa: así el pie de página arranca
      debajo del pliegue y no se mueve a la vista cuando llega el contenido */
@@ -220,10 +354,39 @@ select:focus-visible {
     margin: 0;
   }
 
+  /* display: contents saca a los dos envoltorios del acomodo, así los hijos
+     quedan como estaban antes del menú: el header los acomoda directo */
+  .header-barra,
+  .menu,
+  .menu.abierto {
+    display: contents;
+    /* visibility se hereda aunque el contenedor no pinte caja, así que aquí
+       hay que devolverla o el menú de escritorio se quedaría invisible */
+    visibility: visible;
+    opacity: 1;
+    position: static;
+  }
+
+  .menu-fondo {
+    display: none;
+  }
+
+  body.menu-abierto {
+    overflow: visible;
+  }
+
+  .boton-menu {
+    display: none;
+  }
+
   nav {
     flex-direction: row;
     align-items: center;
     gap: 1.4rem;
+  }
+
+  nav a.activo {
+    border-bottom-color: var(--mar-turquesa);
   }
 }
 
@@ -355,5 +518,11 @@ select:focus-visible {
     max-width: none;
     margin: 0.4rem 0 0;
     text-align: right;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menu-fondo {
+    transition: none;
   }
 }

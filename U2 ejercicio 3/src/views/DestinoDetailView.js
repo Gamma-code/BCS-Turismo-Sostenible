@@ -29,7 +29,43 @@ document.addEventListener("click", async (event) => {
 
 
 
+// Galería: la foto principal grande y las otras tres al lado. Cada una lleva
+// width y height para que no se mueva nada al cargar.
+function galeriaHTML(destino) {
+  if (!destino.foto) return "";
+
+  const ruta = (variante) =>
+    encodeURI(`${BASE_PATH}/img/${destino.foto}${variante}.webp`);
+
+  const miniaturas = ["-2", "-3", "-4"]
+    .map(
+      (v, i) => `
+        <img src="${ruta(v)}" alt="${destino.title}, foto ${i + 2}"
+             width="800" height="533" loading="lazy" decoding="async" />`
+    )
+    .join("");
+
+  return `
+    <div class="galeria">
+      <img class="galeria-principal" src="${ruta("")}" alt="${destino.title}"
+           width="1000" height="667" decoding="async" />
+      <div class="galeria-miniaturas">${miniaturas}</div>
+    </div>
+  `;
+}
+
+const ETIQUETAS = {
+  natural: "Natural",
+  historico: "Histórico",
+  recreativo: "Recreativo",
+  sostenible: "Sostenible",
+};
+
+const ESTADOS = ["pendiente", "planeado", "visitado"];
+
 export default async function DestinoDetailView(params) {
+  await import("../components/Lightbox.js");
+
   const { default: DestinosService } = await import(
     "../services/destinosService.js"
   );
@@ -41,7 +77,7 @@ export default async function DestinoDetailView(params) {
       <div class="card">
         <h2>Destino no encontrado</h2>
         <p>No existe información para el id "${params?.id ?? "sin definir"}".</p>
-        <a href="/" data-link>← Volver al inicio</a>
+        <a href="${BASE_PATH}/" data-link>← Volver al inicio</a>
       </div>
     `;
   }
@@ -90,32 +126,89 @@ export default async function DestinoDetailView(params) {
     `;
   }
 
+  // Igual que en el inicio: el contenedor del mapa no existe todavía
+  setTimeout(async () => {
+    const contenedor = document.getElementById("mapa-destino");
+    if (!contenedor) return;
+
+    const { pintarMapaDestino } = await import("../components/MapaDestinos.js");
+    pintarMapaDestino(contenedor, destino);
+  }, 0);
+
+  const etiqueta = ETIQUETAS[destino.tipo] ?? destino.meta;
+  const ruta = `https://www.google.com/maps/dir/?api=1&destination=${destino.lat},${destino.lon}`;
+  const enlaceDestino = new URL(`${BASE_PATH}/destino/${destino.id}`, window.location.origin).href;
+
   return `
-    <article class="card">
-      <h2>${destino.title}</h2>
-      <p>${destino.description}</p>
-      <p><strong>Categoría:</strong> ${destino.meta}</p>
-      <p><strong>Ubicación:</strong> ${destino.ubicacion}</p>
-      <p><strong>Horario recomendado:</strong> ${destino.horario}</p>
-      <p><strong>Recomendación sostenible:</strong> ${destino.recomendacion}</p>
-      ${climaHTML}
+    <nav class="miga" aria-label="Ruta de navegación">
+      <a href="${BASE_PATH}/" data-link>Inicio</a>
+      <span aria-hidden="true">›</span>
+      <span>${destino.title}</span>
+    </nav>
 
-      <div class="storage-actions">
-        <button
-          type="button"
-          data-compartir
-          data-titulo="${destino.title}"
-          data-texto="${destino.meta} en ${destino.ubicacion}"
-          data-url="${new URL(`${BASE_PATH}/destino/${destino.id}`, window.location.origin).href}"
-        >Compartir este destino</button>
+    <div class="ficha">
+      <div class="ficha-principal">
+        ${galeriaHTML(destino)}
+
+        <span class="etiqueta-tipo" data-tipo="${destino.tipo}">${etiqueta}</span>
+        <h2>${destino.title}</h2>
+        <p class="ficha-texto">${destino.description}</p>
+
+        <h3 class="titulo-mapa">Ubicación</h3>
+        <div class="mapa mapa-ficha" id="mapa-destino"></div>
+
+        ${climaHTML}
       </div>
-      <p id="compartir-aviso" class="sw-result">${
-        haySoporteDeCompartir() ? "" : "Este navegador no tiene menú nativo para compartir: se copiará al portapapeles."
-      }</p>
 
-      <a href="/" data-link>← Volver al listado</a>
-    </article>
+      <aside class="ficha-lado">
+        <section class="panel">
+          <h3>Información</h3>
+          <p><span aria-hidden="true">🕐</span> ${destino.horario}</p>
+          <p><span aria-hidden="true">📍</span> ${destino.ubicacion}</p>
+          <p><span aria-hidden="true">🏷️</span> ${destino.meta}</p>
+
+          <a class="boton-panel" href="${ruta}" target="_blank" rel="noopener">Ver ruta</a>
+
+          <button type="button" class="boton-panel secundario" id="boton-distancia"
+                  data-lat="${destino.lat}" data-lon="${destino.lon}">
+            ¿A qué distancia estoy?
+          </button>
+          <p id="distancia-aviso" class="nota-panel"></p>
+
+          <button
+            type="button"
+            class="boton-panel secundario"
+            data-compartir
+            data-titulo="${destino.title}"
+            data-texto="${destino.meta} en ${destino.ubicacion}"
+            data-url="${enlaceDestino}"
+          >Compartir</button>
+          <p id="compartir-aviso" class="nota-panel">${
+            haySoporteDeCompartir()
+              ? ""
+              : "Este navegador no tiene menú para compartir: se copiará al portapapeles."
+          }</p>
+        </section>
+
+        <section class="panel">
+          <h3>Recomendación sostenible</h3>
+          <p>${destino.recomendacion}</p>
+        </section>
+
+        <section class="panel">
+          <h3>Mi lista</h3>
+          <label for="estado-guardado" class="sr-only">Estado</label>
+          <select id="estado-guardado">
+            ${ESTADOS.map((e) => `<option value="${e}">${e[0].toUpperCase() + e.slice(1)}</option>`).join("")}
+          </select>
+          <button type="button" class="boton-panel" id="boton-guardar"
+                  data-destino="${destino.title}">Agregar a mi lista</button>
+          <p id="guardado-aviso" class="nota-panel"></p>
+        </section>
+      </aside>
+    </div>
   `;
+
 }
 
 // Traduce el código numérico de Open-Meteo a una descripción legible

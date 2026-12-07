@@ -80,13 +80,25 @@
   </head>
   <body>
     <header>
-      <h1>BCS Turismo Sostenible <span id="estado-conexion" class="estado-conexion">En línea</span></h1>
-      <button type="button" id="boton-instalar" class="boton-instalar" hidden>Instalar app</button>
-      <p id="aviso-instalar" class="aviso-instalar" hidden></p>
-      <button type="button" id="boton-avisos" class="boton-avisos">Activar avisos</button>
-      <p id="aviso-avisos" class="aviso-avisos" hidden></p>
-      <nav>
-        <a href="/BCS-Turismo-Sostenible/U2 ejercicio 3" data-link="">Inicio</a>
+      <div class="header-barra">
+        <h1>
+          <a class="marca" href="/BCS-Turismo-Sostenible/U2 ejercicio 3/" data-link>
+            <img class="marca-logo" src="/BCS-Turismo-Sostenible/U2 ejercicio 3/iconos/manifest-icon-192.maskable.png" alt="" width="34" height="34" />
+            <span class="marca-nombre">BCS Turismo Sostenible</span>
+          </a>
+          <span id="estado-conexion" class="estado-conexion">En línea</span>
+        </h1>
+        <button type="button" id="boton-menu" class="boton-menu"
+                aria-expanded="false" aria-controls="menu" aria-label="Abrir menú">☰</button>
+      </div>
+
+      <div class="menu" id="menu">
+        <button type="button" id="boton-instalar" class="boton-instalar" hidden>Instalar app</button>
+        <p id="aviso-instalar" class="aviso-instalar" hidden></p>
+        <button type="button" id="boton-avisos" class="boton-avisos">Activar avisos</button>
+        <p id="aviso-avisos" class="aviso-avisos" hidden></p>
+        <nav>
+        <a href="/BCS-Turismo-Sostenible/U2 ejercicio 3/" data-link="">Inicio</a>
         <a href="/BCS-Turismo-Sostenible/U2 ejercicio 3/acerca" data-link="">Acerca de</a>
         <a href="/BCS-Turismo-Sostenible/U2 ejercicio 3/diagnostico" data-link="">Diagnóstico</a>
         <a href="/BCS-Turismo-Sostenible/U2 ejercicio 3/mi-lista" data-link="">Mi lista</a>
@@ -95,8 +107,11 @@
         <a href="/BCS-Turismo-Sostenible/U2 ejercicio 3/reportes" data-link>Reportes</a>
         <a href="/BCS-Turismo-Sostenible/U2 ejercicio 3/cerca" data-link>Cerca de mí</a>
         <button id="theme-toggle" type="button" aria-pressed="false">🌙 Modo oscuro</button>
-      </nav>
+        </nav>
+      </div>
     </header>
+
+    <div class="menu-fondo" id="menu-fondo" aria-hidden="true"></div>
     <main id="app">Cargando...</main>
     <footer>
       <p>Plataforma de información turística sostenible de Baja California Sur</p>

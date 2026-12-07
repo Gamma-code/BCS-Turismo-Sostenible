@@ -1,4 +1,5 @@
 import Router from "./router/router.js";
+import "./components/menuMovil.js";
 import { registerServiceWorker } from "./pwa/registerSW.js";
 import { initEstadoConexion } from "./pwa/estadoConexion.js";
 import { initInstalacion } from "./pwa/instalacionApp.js";
@@ -77,17 +78,27 @@ document.addEventListener("input", async (event) => {
   const grid = document.getElementById("destinos-grid");
   if (!grid) return;
 
-  // Si la rejilla existe es porque el inicio ya se cargó, así que estos
-  // dos import() salen de la caché del navegador
-  const [{ filtrarDestinos }, { default: DestinoCard }] = await Promise.all([
-    import("./views/HomeView.js"),
-    import("./components/DestinoCard.js"),
-  ]);
+  // Si la rejilla existe es porque el inicio ya se cargó, así que este
+  // import() sale de la caché del navegador
+  const { repintarGrid } = await import("./views/HomeView.js");
+  repintarGrid(termino);
+});
 
-  const resultados = filtrarDestinos(termino);
-  grid.innerHTML = resultados.length
-    ? resultados.map((destino) => DestinoCard(destino)).join("")
-    : `<p class="sin-resultados">No hay destinos que coincidan con "${termino}".</p>`;
+// Chips de tipo (natural, histórico, recreativo, sostenible)
+document.addEventListener("click", async (event) => {
+  const chip = event.target.closest(".chip-tipo");
+  if (!chip) return;
+
+  const { alternarTipo, repintarGrid } = await import("./views/HomeView.js");
+  const activos = alternarTipo(chip.dataset.tipo);
+
+  document.querySelectorAll(".chip-tipo").forEach((boton) => {
+    const activo = activos.includes(boton.dataset.tipo);
+    boton.classList.toggle("activo", activo);
+    boton.setAttribute("aria-pressed", activo);
+  });
+
+  repintarGrid(sessionStorageSafe.get(FILTRO_KEY) ?? "");
 });
 
 document.addEventListener("click", (event) => {
@@ -125,3 +136,49 @@ async function actualizarDiagnostico() {
   document.getElementById("diag-ultima-visita-value").textContent = estado.ultimaVisita ?? "(vacío)";
   
 }
+
+// Distancia desde donde está el usuario hasta el destino de la ficha.
+// Solo se pide la ubicación si la persona pulsa el botón.
+document.addEventListener("click", async (event) => {
+  const boton = event.target.closest("#boton-distancia");
+  if (!boton) return;
+
+  const aviso = document.getElementById("distancia-aviso");
+  aviso.textContent = "Buscando tu ubicación...";
+
+  const [{ obtenerUbicacion, mensajeDeError }, { distanciaKm }] = await Promise.all([
+    import("./services/ubicacionService.js"),
+    import("./utils/distancia.js"),
+  ]);
+
+  try {
+    const yo = await obtenerUbicacion();
+    const km = distanciaKm(yo.lat, yo.lon, Number(boton.dataset.lat), Number(boton.dataset.lon));
+    aviso.textContent = `Estás a unos ${km.toFixed(1)} km de este destino.`;
+    boton.hidden = true;
+  } catch (error) {
+    aviso.textContent = mensajeDeError(error);
+  }
+});
+
+// Guardar el destino en Mi lista desde su propia ficha
+document.addEventListener("click", async (event) => {
+  const boton = event.target.closest("#boton-guardar");
+  if (!boton) return;
+
+  const aviso = document.getElementById("guardado-aviso");
+  const { agregarGuardado } = await import("./services/dbService.js");
+
+  try {
+    await agregarGuardado({
+      destino: boton.dataset.destino,
+      estado: document.getElementById("estado-guardado").value,
+      nota: "",
+      creadoEn: new Date().toISOString(),
+    });
+    aviso.textContent = "Guardado en Mi lista.";
+  } catch (error) {
+    console.error("No se pudo guardar el destino:", error);
+    aviso.textContent = "No se pudo guardar en la base local.";
+  }
+});

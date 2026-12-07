@@ -2,31 +2,72 @@ import DestinosService from "../services/destinosService.js";
 import DestinoCard from "../components/DestinoCard.js";
 import { sessionStorageSafe } from "../services/storageService.js";
 
-// Filtro de búsqueda: dato temporal de flujo de trabajo.
+// Filtro de búsqueda y tipos marcados: datos temporales de flujo de trabajo.
 
 const FILTRO_KEY = "bcs_filtro_destinos";
+const TIPOS_KEY = "bcs_tipos_destinos";
+
+const TIPOS = [
+  { id: "natural", etiqueta: "Natural", icono: "🏝️" },
+  { id: "historico", etiqueta: "Histórico", icono: "⛪" },
+  { id: "recreativo", etiqueta: "Recreativo", icono: "🏖️" },
+  { id: "sostenible", etiqueta: "Sostenible", icono: "🌿" },
+];
+
 let destinosCargados = [];
+
+// Si nunca se ha tocado un chip, están todos activos
+export function tiposActivos() {
+  const guardado = sessionStorageSafe.get(TIPOS_KEY);
+  if (guardado === null) return TIPOS.map((t) => t.id);
+  return guardado.split(",").filter(Boolean);
+}
+
+export function alternarTipo(tipo) {
+  const activos = tiposActivos();
+  const nuevos = activos.includes(tipo)
+    ? activos.filter((t) => t !== tipo)
+    : [...activos, tipo];
+  sessionStorageSafe.set(TIPOS_KEY, nuevos.join(","));
+  return nuevos;
+}
 
 export function filtrarDestinos(termino) {
   const texto = termino.trim().toLowerCase();
-  if (!texto) return destinosCargados;
+  const activos = tiposActivos();
 
-  return destinosCargados.filter((destino) =>
-    `${destino.title} ${destino.meta} ${destino.ubicacion}`
+  return destinosCargados.filter((destino) => {
+    // Un destino sin tipo (por ejemplo si el backend todavía manda los datos
+    // viejos) se muestra siempre, para no dejar la pantalla vacía
+    if (destino.tipo && !activos.includes(destino.tipo)) return false;
+    if (!texto) return true;
+    return `${destino.title} ${destino.meta} ${destino.ubicacion}`
       .toLowerCase()
-      .includes(texto)
-  );
+      .includes(texto);
+  });
 }
 
 // Vuelve a pintar solo las tarjetas, sin tocar el resto de la página
-function repintarGrid(filtro) {
+export function repintarGrid(filtro) {
   const grid = document.getElementById("destinos-grid");
   if (!grid) return;
 
   const lista = filtrarDestinos(filtro);
   grid.innerHTML = lista.length
     ? lista.map((destino) => DestinoCard(destino)).join("")
-    : `<p class="sin-resultados">No hay destinos que coincidan con "${filtro}".</p>`;
+    : `<p class="sin-resultados">No hay destinos con esos filtros.</p>`;
+}
+
+function chipsHTML() {
+  const activos = tiposActivos();
+  return TIPOS.map((t) => {
+    const activo = activos.includes(t.id);
+    return `
+      <button type="button" class="chip-tipo ${activo ? "activo" : ""}"
+              data-tipo="${t.id}" aria-pressed="${activo}">
+        <span aria-hidden="true">${t.icono}</span> ${t.etiqueta}
+      </button>`;
+  }).join("");
 }
 
 export default function HomeView() {
@@ -47,24 +88,33 @@ export default function HomeView() {
 
   const destinosFiltrados = filtrarDestinos(filtroGuardado);
 
+  // El router mete el HTML después de que esta función devuelve, por eso el
+  // mapa se arma en el siguiente turno, cuando el contenedor ya existe
+  setTimeout(async () => {
+    const contenedor = document.getElementById("mapa-destinos");
+    if (!contenedor) return;
+
+    const { pintarMapaDestinos } = await import("../components/MapaDestinos.js");
+    pintarMapaDestinos(contenedor, destinosCargados);
+  }, 0);
+
   return `
-      <section class="hero">
-      <h2>Destinos sostenibles de Baja California Sur</h2>
+    <section class="hero hero-con-foto">
+      <h2>Descubre Baja California Sur de forma sostenible</h2>
       <p class="subtitle">
-        Ubicación, horarios y recomendaciones de visita para los principales
-        destinos naturales, históricos y recreativos del estado.
+        Explora destinos naturales, históricos y recreativos, con sus horarios,
+        su ubicación y cómo visitarlos sin dañarlos.
       </p>
 
-      <div class="filtro-bar">
-        <label for="destino-filtro">Buscar destino</label>
+      <div class="buscador">
+        <label for="destino-filtro" class="sr-only">Buscar destino</label>
         <input
           type="text"
           id="destino-filtro"
-          placeholder="Ej. playa, arrecife, pueblo..."
+          placeholder="Buscar por nombre o tipo..."
           value="${filtroGuardado.replace(/"/g, "&quot;")}"
           autocomplete="off"
         />
-        <small>El filtro se recuerda si recargas, pero se olvida al cerrar la pestaña.</small>
       </div>
 
       <svg class="hero-ola" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
@@ -72,10 +122,23 @@ export default function HomeView() {
       </svg>
     </section>
 
-    <div class="grid" id="destinos-grid">
-      ${destinosFiltrados.length
-        ? destinosFiltrados.map((destino) => DestinoCard(destino)).join("")
-        : `<p class="sin-resultados">No hay destinos que coincidan con "${filtroGuardado}".</p>`}
+    <div class="destinos-layout">
+      <aside class="panel-filtros">
+        <h3>Filtrar por tipo</h3>
+        <div class="chips-tipo" id="chips-tipo">${chipsHTML()}</div>
+        <small>Los filtros se recuerdan si recargas, pero se olvidan al cerrar la pestaña.</small>
+      </aside>
+
+      <div class="grid" id="destinos-grid">
+        ${destinosFiltrados.length
+          ? destinosFiltrados.map((destino) => DestinoCard(destino)).join("")
+          : `<p class="sin-resultados">No hay destinos con esos filtros.</p>`}
+      </div>
     </div>
+
+    <section class="mapa-seccion">
+      <h3>Dónde están</h3>
+      <div class="mapa" id="mapa-destinos"></div>
+    </section>
   `;
 }

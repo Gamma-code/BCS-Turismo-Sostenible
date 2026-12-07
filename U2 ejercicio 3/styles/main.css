@@ -2,8 +2,10 @@
 .hero {
   background: var(--mar-profundo);
   color: white;
-  margin: -1.5rem -1.25rem 2rem;
-  padding: 2.5rem 1.25rem 0;
+  /* Se sale del contenedor para ocupar todo el ancho de la ventana, y el
+     padding vuelve a meter el texto para que quede alineado con las tarjetas */
+  margin: -1.5rem calc(50% - 50vw) 2rem;
+  padding: 2.5rem calc(50vw - 50% + 1.25rem) 3.5rem;
   position: relative;
 }
 
@@ -24,9 +26,14 @@
 /* Línea de ola que separa la portada del contenido */
 .hero-ola {
   display: block;
+  /* La portada tiene mucho padding a los lados, así que la ola se estira
+     para llegar a las orillas de la pantalla */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   width: 100%;
   height: 1.75rem;
-  margin-top: 2rem;
   fill: var(--color-bg);
 }
 
@@ -88,10 +95,172 @@
 }
 
 .grid .card[data-categoria="playa-protegida"] { border-left-color: var(--mar-turquesa); }
+.grid .card[data-categoria="playa"] { border-left-color: var(--mar-turquesa); }
 .grid .card[data-categoria="area-natural-protegida"] { border-left-color: var(--cardon); }
+.grid .card[data-categoria="ecosistema-protegido"] { border-left-color: var(--cardon); }
+.grid .card[data-categoria="turismo-de-naturaleza"] { border-left-color: var(--cardon); }
 .grid .card[data-categoria="parque-nacional-marino"] { border-left-color: var(--mar-profundo); }
+.grid .card[data-categoria="formacion-natural"] { border-left-color: var(--mar-profundo); }
 .grid .card[data-categoria="patrimonio-cultural-arqueologico"] { border-left-color: var(--roca); }
+.grid .card[data-categoria="patrimonio-historico"] { border-left-color: var(--roca); }
 .grid .card[data-categoria="pueblo-magico"] { border-left-color: var(--arena); }
+.grid .card[data-categoria="paseo-urbano"] { border-left-color: var(--arena); }
+
+/* ===== Tarjeta de destino: el título va encima de la foto ===== */
+.grid .card {
+  position: relative;
+  overflow: hidden;
+  padding: 0;
+  border-left: none;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* Toda la tarjeta es el enlace: el "Ver más" se estira para cubrirla entera.
+   Se hace así y no con un div con onclick para que el teclado siga sirviendo
+   y el router lo tome como cualquier otro data-link */
+.card-pie a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+
+.grid .card:hover,
+.grid .card:focus-within {
+  transform: translateY(-4px);
+  border-color: var(--mar-turquesa);
+  box-shadow: 0 0 0 1px var(--mar-turquesa), 0 10px 24px rgba(4, 22, 28, 0.25);
+}
+
+.card-portada {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+/* El mini zoom de la foto */
+.card-foto {
+  transition: transform 0.35s ease;
+}
+
+.grid .card:hover .card-foto,
+.grid .card:focus-within .card-foto {
+  transform: scale(1.07);
+}
+
+/* Si la persona pidió menos animación en su sistema, solo se marca el borde */
+@media (prefers-reduced-motion: reduce) {
+  .grid .card,
+  .card-foto {
+    transition: none;
+  }
+
+  .grid .card:hover,
+  .grid .card:focus-within {
+    transform: none;
+  }
+
+  .grid .card:hover .card-foto,
+  .grid .card:focus-within .card-foto {
+    transform: none;
+  }
+}
+
+/* El aspect-ratio reserva el espacio antes de que baje la imagen, para que
+   la tarjeta no crezca al cargar */
+.card-foto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  height: auto;
+  object-fit: cover;
+  background: var(--color-borde);
+}
+
+/* Un velo oscuro abajo para que el título se lea sobre cualquier foto */
+.card-portada::after {
+  content: "";
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(to bottom, transparent, rgba(4, 22, 28, 0.88));
+}
+
+.grid .card .card-titulo {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 0.75rem;
+  z-index: 1;
+  margin: 0;
+  color: #fff;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* Cuando un destino todavía no tiene foto se pone el logo de la app, para que
+   la tarjeta mida lo mismo que las demás */
+.card-portada-vacia {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  background: linear-gradient(135deg, var(--mar-profundo), var(--mar-turquesa));
+}
+
+.card-logo {
+  width: 64px;
+  height: 64px;
+  opacity: 0.5;
+}
+
+.card-cuerpo {
+  flex: 1;
+  padding: 0.85rem 1rem 0;
+}
+
+.card-lugar {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  color: var(--color-text-suave);
+}
+
+/* La descripción se recorta: el texto completo se lee en la ficha */
+.card-texto {
+  margin: 0;
+  font-size: 0.9rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem 1rem;
+}
+
+.card-pie a {
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.etiqueta-tipo {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  color: #06262b;
+}
+
+.etiqueta-tipo[data-tipo="natural"] { background: #7fc9a9; }
+.etiqueta-tipo[data-tipo="historico"] { background: #d99a63; }
+.etiqueta-tipo[data-tipo="recreativo"] { background: #6ec6c0; }
+.etiqueta-tipo[data-tipo="sostenible"] { background: #a8cf7a; }
 
 .card h2,
 .card h3 {
@@ -370,8 +539,8 @@ article.card p strong {
 /* Escalado */
 @media (min-width: 640px) {
   .hero {
-    margin: -1.5rem -1.25rem 2.5rem;
-    padding: 3.5rem 2rem 0;
+    margin: -1.5rem calc(50% - 50vw) 2.5rem;
+    padding: 4rem calc(50vw - 50% + 2rem) 4rem;
   }
 
   .filtro-bar input {
@@ -390,9 +559,35 @@ article.card p strong {
     grid-template-columns: repeat(3, 1fr);
   }
 
+  /* La ficha se parte en dos: contenido y panel de datos */
+  .ficha {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
   .hero {
-    padding-left: 3rem;
-    padding-right: 3rem;
+    padding-left: calc(50vw - 50% + 3rem);
+    padding-right: calc(50vw - 50% + 3rem);
+  }
+
+  /* El panel de filtros se va al lado de las tarjetas */
+  .destinos-layout {
+    grid-template-columns: 15rem 1fr;
+    gap: 1.5rem;
+  }
+
+  .destinos-layout .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .panel-filtros .chips-tipo {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (min-width: 1200px) {
+  .destinos-layout .grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 
@@ -452,4 +647,407 @@ pre.sw-result {
   font-family: inherit;
   font-size: 0.95rem;
   resize: vertical;
+}
+/* ===== Hero con foto ===== */
+.hero-con-foto {
+  position: relative;
+  isolation: isolate;
+  background-image:
+    linear-gradient(100deg, rgba(8, 48, 58, 0.96) 0%, rgba(8, 48, 58, 0.72) 45%, rgba(8, 48, 58, 0.35) 100%),
+    url("../img/portada-la-paz.webp");
+  background-size: cover;
+  background-position: center;
+}
+
+.hero-con-foto h2 {
+  max-width: 18ch;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.buscador {
+  max-width: 44rem;
+  margin: 1.5rem 0 0;
+}
+
+.buscador input {
+  width: 100%;
+  padding: 0.9rem 1.2rem;
+  border-radius: 999px;
+  border: none;
+  font-family: var(--fuente-texto);
+  font-size: 1rem;
+}
+
+/* ===== Panel de filtros al lado de las tarjetas ===== */
+.destinos-layout {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.panel-filtros {
+  align-self: start;
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+
+.panel-filtros h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  color: var(--mar-turquesa);
+}
+
+.panel-filtros small {
+  display: block;
+  margin-top: 0.75rem;
+  color: var(--color-text-suave);
+  font-size: 0.75rem;
+}
+
+.chips-tipo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip-tipo {
+  font-family: var(--fuente-texto);
+  font-size: 0.85rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-borde);
+  background: transparent;
+  color: var(--color-text-suave);
+  cursor: pointer;
+  text-align: left;
+}
+
+.chip-tipo:hover {
+  border-color: var(--mar-turquesa);
+}
+
+.chip-tipo.activo {
+  border-color: transparent;
+  color: #06262b;
+  font-weight: 700;
+}
+
+.chip-tipo.activo[data-tipo="natural"] { background: #7fc9a9; }
+.chip-tipo.activo[data-tipo="historico"] { background: #d99a63; }
+.chip-tipo.activo[data-tipo="recreativo"] { background: #6ec6c0; }
+.chip-tipo.activo[data-tipo="sostenible"] { background: #a8cf7a; }
+
+/* ===== Galería de la ficha del destino ===== */
+.galeria {
+  margin: 0 0 1.25rem;
+}
+
+.galeria img {
+  cursor: zoom-in;
+  background: var(--color-borde);
+}
+
+.galeria-principal {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  height: auto;
+  max-height: 420px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.galeria-miniaturas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+/* ===== Ficha del destino: contenido a la izquierda, datos a la derecha ===== */
+/* Texto normal, no flex: así la ruta se parte como una frase cuando no cabe
+   en vez de poner cada pedazo en su propio renglón */
+.miga {
+  /* shell.css le pone flex en columna a TODOS los <nav>, que es el del menú.
+     La ruta también es un nav, así que hay que devolverle el display normal. */
+  display: block;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--color-text-suave);
+}
+
+.miga span[aria-hidden] {
+  margin: 0 0.35rem;
+}
+
+.ficha {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.ficha-principal h2 {
+  margin: 0.5rem 0 0.75rem;
+}
+
+.ficha-texto {
+  margin: 0 0 1.5rem;
+}
+
+.panel {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radius);
+  padding: 1.1rem;
+  margin-bottom: 1rem;
+}
+
+.panel h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: var(--mar-turquesa);
+}
+
+.panel p {
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+}
+
+.panel select {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  margin-bottom: 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--color-borde);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--fuente-texto);
+}
+
+.boton-panel {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 1rem;
+  margin-bottom: 0.6rem;
+  border: none;
+  border-radius: 0.6rem;
+  background: var(--mar-turquesa);
+  color: #06262b;
+  font-family: var(--fuente-texto);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.boton-panel.secundario {
+  background: transparent;
+  border: 1px solid var(--color-borde);
+  color: var(--color-text);
+}
+
+.boton-panel:hover {
+  filter: brightness(1.08);
+}
+
+.boton-panel.secundario:hover {
+  border-color: var(--mar-turquesa);
+  filter: none;
+}
+
+.nota-panel {
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+  color: var(--color-text-suave);
+}
+
+.nota-panel:empty {
+  display: none;
+}
+
+.galeria-miniaturas img {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  height: auto;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+/* ===== Visor de fotos ===== */
+.visor {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 20, 24, 0.92);
+  padding: 1rem;
+}
+
+.visor.oculto,
+.visor-flecha.oculto {
+  display: none;
+}
+
+body.visor-abierto {
+  overflow: hidden;
+}
+
+.visor-imagen {
+  max-width: 92vw;
+  max-height: 85vh;
+  border-radius: var(--radius);
+}
+
+.visor-cerrar,
+.visor-flecha {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.visor-cerrar {
+  top: 1rem;
+  right: 1rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1.1rem;
+}
+
+.visor-flecha {
+  width: 3rem;
+  height: 3rem;
+  font-size: 2rem;
+}
+
+.visor-anterior { left: 1rem; }
+.visor-siguiente { right: 1rem; }
+
+.visor-cerrar:hover,
+.visor-flecha:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.visor-contador {
+  position: absolute;
+  bottom: 1rem;
+  color: #d9e6e6;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* ===== Mapas ===== */
+.mapa-seccion {
+  margin-top: 2rem;
+}
+
+.mapa-seccion h3,
+.titulo-mapa {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+/* La altura va fija en el CSS: si el mapa creciera al cargar empujaría
+   todo lo de abajo y eso cuenta como desplazamiento del diseño */
+.mapa {
+  height: 22rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-borde);
+  background: var(--color-card-bg);
+  overflow: hidden;
+  z-index: 0;
+}
+
+.mapa-ficha {
+  height: 17rem;
+  margin-bottom: 1.25rem;
+}
+
+.mapa-aviso {
+  padding: 1.5rem;
+  margin: 0;
+  color: var(--color-text-suave);
+  text-align: center;
+}
+
+/* El globo que sale al pulsar un marcador */
+.globo {
+  display: grid;
+  gap: 0.3rem;
+  width: 13.75rem;
+}
+
+.globo img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+.globo strong {
+  font-family: var(--fuente-titulo);
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.globo span {
+  font-size: 0.8rem;
+  color: #5c6f74;
+}
+
+.globo a {
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 639px) {
+  .mapa {
+    height: 17rem;
+  }
+}
+
+/* La galería de la ficha en escritorio. Va al final del archivo a propósito:
+   las reglas base de .galeria-miniaturas están más arriba y, al tener la
+   misma especificidad, gana la última. */
+@media (min-width: 1024px) {
+  .galeria {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 0.6rem;
+    max-height: 26rem;
+  }
+
+  .galeria-principal {
+    max-height: none;
+    height: 100%;
+  }
+
+  .galeria-miniaturas {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(3, 1fr);
+    margin-top: 0;
+    min-height: 0;
+  }
+
+  .galeria-miniaturas img {
+    height: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
 }

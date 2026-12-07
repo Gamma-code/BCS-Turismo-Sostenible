@@ -1,4 +1,16 @@
-const CACHE_VERSION = "bcs-app-shell-v13";
+const CACHE_VERSION = "bcs-app-shell-v28";
+
+// Las fotos de los destinos van en su propia caché: son 3 MB y no cambian,
+// así que no tiene caso volver a bajarlas cada vez que sube la versión del
+// shell. Se guardan solo las que el usuario de verdad abre.
+const CACHE_FOTOS = "bcs-fotos-v1";
+const MAX_FOTOS = 80;
+
+// Los mosaicos del mapa son de OpenStreetMap: no se pueden guardar todos,
+// así que se van guardando los que el usuario de verdad ve.
+const CACHE_MAPA = "bcs-mapa-v1";
+const MAX_MOSAICOS = 250;
+const ORIGEN_MOSAICOS = "https://tile.openstreetmap.org";
 
 const CDN_ORIGIN = "https://cdn.jsdelivr.net";
 const API_ORIGIN = "https://bcs-turismo-api.onrender.com";
@@ -35,6 +47,14 @@ const APP_SHELL = [
   "src/config.js",
   "src/router/router.js",
   "src/components/DestinoCard.js",
+  "src/components/Lightbox.js",
+  "src/components/menuMovil.js",
+  "src/components/MapaDestinos.js",
+  "vendor/leaflet/leaflet.js",
+  "vendor/leaflet/leaflet.css",
+  "vendor/leaflet/images/marker-icon.png",
+  "vendor/leaflet/images/marker-icon-2x.png",
+  "vendor/leaflet/images/marker-shadow.png",
   "src/pwa/registerSW.js",
   "src/pwa/estadoConexion.js",
   "src/pwa/instalacionApp.js",
@@ -119,7 +139,12 @@ self.addEventListener("activate", (event) => {
       const nombres = await caches.keys();
       console.log("[SW] Cachés existentes:", nombres);
 
-      const viejas = nombres.filter((nombre) => nombre !== CACHE_VERSION);
+      const viejas = nombres.filter(
+        (nombre) =>
+          nombre !== CACHE_VERSION &&
+          nombre !== CACHE_FOTOS &&
+          nombre !== CACHE_MAPA
+      );
 
       await Promise.all(
         viejas.map((nombre) => {
@@ -141,6 +166,8 @@ function debeAtender(request) {
   if (request.method !== "GET") return false;
 
   const url = new URL(request.url);
+
+  if (url.origin === ORIGEN_MOSAICOS) return true;
 
   if (!ORIGENES_PERMITIDOS.includes(url.origin)) return false;
 
@@ -168,12 +195,98 @@ self.addEventListener("fetch", (event) => {
 
 async function responder(event) {
   const { request } = event;
+
+  if (esFoto(request)) return fotoDesdeCache(event);
+  if (new URL(request.url).origin === ORIGEN_MOSAICOS)
+    return mosaicoDesdeCache(event);
+
   const cache = await caches.open(CACHE_VERSION);
 
   const clave = request.mode === "navigate" ? "index.html" : request;
 
   const estrategia = elegirEstrategia(request);
   return estrategia(event, cache, clave);
+}
+
+function esFoto(request) {
+  const url = new URL(request.url);
+  return url.origin === self.location.origin && url.pathname.includes("/img/");
+}
+
+// Cache First, pero en la caché de fotos y con un tope: si pasa de MAX_FOTOS
+// se borran las más viejas para no llenarle el disco al usuario.
+async function fotoDesdeCache(event) {
+  const { request } = event;
+  const cache = await caches.open(CACHE_FOTOS);
+
+  const guardada = await cache.match(request);
+  if (guardada) {
+    avisarALaApp(request, "cache", "fotos");
+    return guardada;
+  }
+
+  try {
+    const respuesta = await fetch(request);
+    if (respuesta.ok) {
+      await cache.put(request, respuesta.clone());
+      event.waitUntil(limitarFotos(cache));
+    }
+    avisarALaApp(request, "red", "fotos");
+    return respuesta;
+  } catch (error) {
+    // Sin red y sin copia. Si devolviéramos un error, el navegador pintaría el
+    // icono de imagen rota; así se ve un hueco con el color de la app.
+    return respuestaFotoVacia();
+  }
+}
+
+function respuestaFotoVacia() {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 2">' +
+    '<rect width="3" height="2" fill="#0a3b47"/></svg>';
+
+  return new Response(svg, {
+    status: 200,
+    headers: { "Content-Type": "image/svg+xml; charset=utf-8" },
+  });
+}
+
+// Igual que las fotos, pero con los mosaicos del mapa. La respuesta viene de
+// otro dominio, así que es "opaca": no se puede leer su estado, solo guardarla.
+async function mosaicoDesdeCache(event) {
+  const { request } = event;
+  const cache = await caches.open(CACHE_MAPA);
+
+  const guardado = await cache.match(request);
+  if (guardado) return guardado;
+
+  try {
+    const respuesta = await fetch(request);
+    if (respuesta.ok || respuesta.type === "opaque") {
+      await cache.put(request, respuesta.clone());
+      event.waitUntil(limitarMosaicos(cache));
+    }
+    return respuesta;
+  } catch (error) {
+    // Sin red y sin copia de esta zona: el mapa deja ese cuadro en blanco
+    return new Response("", { status: 504, statusText: "Mapa no disponible" });
+  }
+}
+
+async function limitarMosaicos(cache) {
+  const claves = await cache.keys();
+  if (claves.length <= MAX_MOSAICOS) return;
+
+  const sobran = claves.length - MAX_MOSAICOS;
+  await Promise.all(claves.slice(0, sobran).map((clave) => cache.delete(clave)));
+}
+
+async function limitarFotos(cache) {
+  const claves = await cache.keys();
+  if (claves.length <= MAX_FOTOS) return;
+
+  const sobran = claves.length - MAX_FOTOS;
+  await Promise.all(claves.slice(0, sobran).map((clave) => cache.delete(clave)));
 }
 
 // Decide qué estrategia usar según el recurso
